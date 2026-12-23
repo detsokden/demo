@@ -171,7 +171,8 @@
                 <div class="footer-col">
                     <h4>Destinations</h4>
                     <ul>
-                        <li><a href="../phnompenh/">Phnom Penh</a></li>
+                        <li><a href="/">Our Hotels</a></li>
+                        <li><a href="/phnompenh/">Phnom Penh</a></li>
                         <li><a href="/siemreap/">Siem Reap</a></li>
                     </ul>
                 </div>
@@ -201,9 +202,11 @@
                 </div>
 
                 <div class="footer-col footer-col-4">
-                    
+                    <h4>Follow Us</h4>
                     <div class="footer-social">
-                        
+                        <a href="https://www.facebook.com/RambutanResort" target="_blank"><i class="fab fa-facebook-f"></i></a>
+                        <a href="https://www.instagram.com/rambutanphnompenh/" target="_blank"><i class="fab fa-instagram"></i></a>
+                        <a href="https://www.youtube.com/channel/UCrRnbks0gWe8GTaYuu7Ec4Q" target="_blank"><i class="fab fa-youtube"></i></a>
                     </div>
                     <div class="footer-payment">
                         <span class="payment-label">Pay way :</span>
