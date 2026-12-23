@@ -429,26 +429,32 @@
       s.src = 'https://static1.cloudbeds.com/booking-engine/latest/loader.js';
       s.integrity = 'sha384-hd98w88pqnDT+lRLwyII/mRmbacols+VWYZF3HKdxnIlTYO+cF38GA1/I/+V8U4a';
       s.crossOrigin = 'anonymous'; s.dataset.entry = 'immersive';
-      s.onerror = no;
+      s.onerror = function () { no(new Error('Cloudbeds script was blocked')); };
       document.head.appendChild(s);
-      setTimeout(no, 12000);
+      setTimeout(function () { no(new Error('Cloudbeds script took over 60 seconds')); }, 60000); // slow connections need time
       customElements.whenDefined('cb-book-now-button').then(ok);
     });
     loading.catch(function () { loading = null; });
     return loading;
   }
-  function openWindow() {
+  function openWindow(again) {
     if (busy) return;
     busy = true;
     var host, watch, note = make('<p class="cb-wait" role="status">Opening booking\u2026</p>');
     document.body.appendChild(note);
+    var slow = setTimeout(function () { note.textContent = 'Still loading. Your connection may be slow, please wait\u2026'; }, 8000);
     function finish() {
       if (watch) watch.disconnect();
       if (host) host.remove();
-      note.remove();
+      clearTimeout(slow); note.remove();
       busy = false;
     }
-    function fail() { finish(); EMBED = null; if (!dlg.open) dlg.showModal(); }
+    function fail(why) {
+      finish();
+      console.warn('Booking window:', why);
+      if (again !== true) return setTimeout(function () { openWindow(true); }, 1000); // one more try
+      if (!dlg.open) dlg.showModal();
+    }
     loadEmbed().then(function () {
       var tries = 0, opened = false;
       host = document.createElement('cb-book-now-button');
@@ -458,7 +464,7 @@
         var win = $('.cb-immersive-experience-popup');
         if (win && $('[data-testid="not-found-page"]', win)) {
           var x = $('button', win); if (x) x.click();
-          return fail();
+          return fail('Cloudbeds could not load this hotel');
         }
         if (win && !opened) { opened = true; note.remove(); }
         if (!win && opened) finish();
@@ -468,7 +474,7 @@
       (function press() {
         var btn = $('button', host);
         if (btn) return btn.click();
-        if (++tries > 50) return fail();
+        if (++tries > 100) return fail('Cloudbeds button did not appear');
         setTimeout(press, 100);
       })();
     }).catch(fail);
@@ -503,7 +509,11 @@
     dlg.showModal();
   });
   draw();
-  // Start fetching the booking window as soon as someone points at a booking button
+  // Fetch the booking window quietly once the page has loaded, or as soon as someone points at a booking button
+  if (EMBED && !(navigator.connection && navigator.connection.saveData)) {
+    var warm = function () { setTimeout(function () { loadEmbed().catch(function () {}); }, 800); };
+    if (document.readyState === 'complete') warm(); else addEventListener('load', warm);
+  }
   document.addEventListener('pointerover', function (e) { if (EMBED && !loading && e.target.closest('[data-book]')) loadEmbed().catch(function () {}); });
   if (location.hash === '#book') { if (EMBED) openWindow(); else dlg.showModal(); } // "Book Phnom Penh" on the main page lands here
 })();
