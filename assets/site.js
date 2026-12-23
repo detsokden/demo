@@ -390,6 +390,37 @@
   dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
   var months = $('.months', dlg), steps = $$('.arrows button', dlg), go = $('.go', dlg);
 
+  // ===== Our own calendar with Cloudbeds prices =====
+  // Paste the address of the price service (price-service/worker.js on Cloudflare) between the quotes.
+  // While it is empty, Phnom Penh uses Cloudbeds' own calendar.
+  var PRICES = { pp: 'https://sonitori-prices.detsokden.workers.dev/' }[document.body.classList.contains('sr') ? 'sr' : 'pp'] || '';
+  var priced = {}; // month -> its days once loaded, 'wait' while loading, 'none' if it failed
+  function getPrices() {
+    if (!PRICES) return;
+    [0, 1].forEach(function (n) {
+      var k = iso(new Date(first.getFullYear(), first.getMonth() + n, 1)).slice(0, 7);
+      if (priced[k] && priced[k] !== 'none') return;
+      priced[k] = 'wait';
+      fetch(PRICES + '?month=' + k).then(function (r) { if (!r.ok) throw new Error('Price service answered ' + r.status); return r.json(); })
+        .then(function (j) { priced[k] = j.days || {}; })
+        .catch(function (e) { priced[k] = 'none'; console.warn('Prices:', e.message); })
+        .then(function () {
+          var on = document.activeElement && document.activeElement.dataset.d;
+          draw();
+          if (on && $('[data-d="' + on + '"]', dlg)) $('[data-d="' + on + '"]', dlg).focus();
+        });
+    });
+  }
+  // What we know about a day; null when its prices are not loaded, so the day stays open to choose
+  function info(d) { var m = priced[iso(d).slice(0, 7)]; return m && typeof m === 'object' ? m[iso(d)] || { p: null } : null; }
+  function open(d) { var i = info(d); return !i || i.p !== null; }
+  function canArrive(d) { var i = info(d); return d >= today && open(d) && !(i && i.noIn); }
+  function canLeave(d) {
+    if (!a || b || d <= a) return false;
+    for (var x = new Date(a); x < d; x.setDate(x.getDate() + 1)) if (!open(x)) return false;
+    var i = info(d); return !(i && i.noOut && i.p !== null);
+  }
+
   function month(d) {
     var y = d.getFullYear(), m = d.getMonth(), lead = (new Date(y, m, 1).getDay() + 6) % 7, n = new Date(y, m + 1, 0).getDate();
     var h = '<div><h3>' + d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) + '</h3><div class="week">';
@@ -397,8 +428,9 @@
     for (var i = 0; i < lead; i++) h += '<i></i>';
     for (i = 1; i <= n; i++) {
       var x = new Date(y, m, i), end = (a && +x === +a) || (b && +x === +b), mid = a && b && x > a && x < b;
-      h += '<button type="button" data-d="' + iso(x) + '" aria-label="' + x.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + '"' +
-        (end ? ' class="end" aria-pressed="true"' : mid ? ' class="mid"' : '') + (x < today ? ' disabled' : '') + '>' + i + '</button>';
+      var it = x < today ? null : info(x), tag = it && it.p !== null ? '$' + Math.round(it.p) : '', full = it && it.p === null;
+      h += '<button type="button" data-d="' + iso(x) + '" aria-label="' + x.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + (tag ? ', from ' + tag : full ? ', not available' : '') + '"' +
+        (end ? ' class="end" aria-pressed="true"' : mid ? ' class="mid"' : '') + (x < today || !(end || canArrive(x) || canLeave(x)) ? ' disabled' : '') + '>' + i + (PRICES ? '<small>' + (tag || (full ? '–' : '')) + '</small>' : '') + '</button>';
     }
     return h + '</div></div>';
   }
@@ -408,13 +440,19 @@
     var nights = a && b ? Math.round((b - a) / 864e5) : 0;
     $('footer p', dlg).textContent = nights ? nice(a) + ' to ' + nice(b) + ', ' + nights + (nights === 1 ? ' night' : ' nights')
       : a ? 'Arriving ' + nice(a) + '. Now choose the day you leave.' : 'First choose the day you arrive.';
-    go.disabled = !nights;
+    var min = nights && info(a) && info(a).min || 1;
+    if (nights && nights < min) $('footer p', dlg).textContent = 'The shortest stay from ' + nice(a) + ' is ' + min + ' nights. Please choose again.';
+    dlg.classList.toggle('priced', !!PRICES);
+    go.disabled = !nights || nights < min;
     $$('[data-in]').forEach(function (e) { e.textContent = a ? nice(a) : 'Add a date'; });
     $$('[data-out]').forEach(function (e) { e.textContent = b ? nice(b) : 'Add a date'; });
   }
-  function move(n) { first = new Date(first.getFullYear(), first.getMonth() + n, 1); draw(); }
+  function move(n) { first = new Date(first.getFullYear(), first.getMonth() + n, 1); draw(); getPrices(); }
   function day(d) { var e = $('[data-d="' + iso(d) + '"]', dlg); return e && e.offsetParent ? e : null; }
-  function search() { window.open(base + 'checkin=' + iso(a) + '&checkout=' + iso(b), '_blank', 'noopener'); }
+  function search() {
+    if (EMBED && PRICES) { location.href = bookPage + '?checkin=' + iso(a) + '&checkout=' + iso(b); return; }
+    window.open(base + 'checkin=' + iso(a) + '&checkout=' + iso(b), '_blank', 'noopener');
+  }
 
   // ===== Phnom Penh: Cloudbeds' calendar opens in a popup, with the price under each date =====
   // "See rooms" then goes to our own booking page (phnompenh/book/), where the rooms and payment show.
@@ -482,7 +520,7 @@
   // Until then, or if it can't load, our card stays and opens the calendar popup.
   function dateBar() {
     var card = $('.dates');
-    if (!card || !EMBED || $('cb-property-date-picker', card)) return;
+    if (!card || !EMBED || PRICES || $('cb-property-date-picker', card)) return;
     var pick = document.createElement('cb-property-date-picker'), t0 = Date.now();
     [['property-code', EMBED], ['currency', 'usd'], ['lang', 'en'], ['button-label', 'Check availability'], ['layout', innerWidth < 761 ? 'vertical' : 'horizontal'], ['custom-url', bookPage]].forEach(function (x) { pick.setAttribute(x[0], x[1]); });
     card.appendChild(pick);
@@ -521,7 +559,7 @@
   months.addEventListener('click', function (e) {
     var t = e.target.closest('[data-d]'); if (!t) return;
     var d = read(t.dataset.d);
-    if (!a || b || d <= a) { a = d; b = null; } else b = d;
+    if (canLeave(d)) b = d; else if (canArrive(d)) { a = d; b = null; } else return;
     draw();
     if (day(d)) day(d).focus();
   });
@@ -539,9 +577,9 @@
     var t = e.target.closest('[data-book]'); if (!t) return;
     e.preventDefault();
     base = t.dataset.booking || document.body.dataset.booking;
-    if (EMBED) return openCalendar();
-    if (t.dataset.book === 'go' && a && b) return search();
-    dlg.showModal();
+    if (EMBED && !PRICES) return openCalendar();
+    if (t.dataset.book === 'go' && a && b && !go.disabled) return search();
+    dlg.showModal(); getPrices();
   });
   draw();
   // Fetch the booking calendar quietly once the page has loaded, or as soon as someone points at a booking button
@@ -550,5 +588,5 @@
     if (document.readyState === 'complete') warm(); else addEventListener('load', warm);
   }
   document.addEventListener('pointerover', function (e) { if (EMBED && !loading && e.target.closest('[data-book]')) loadEmbed().catch(function () {}); });
-  if (location.hash === '#book') { if (EMBED) openCalendar(); else dlg.showModal(); } // "Book Phnom Penh" on the main page lands here
+  if (location.hash === '#book') { if (EMBED && !PRICES) openCalendar(); else { dlg.showModal(); getPrices(); } } // "Book Phnom Penh" on the main page lands here
 })();

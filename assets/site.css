@@ -1586,3 +1586,12 @@ h3 { font-size: clamp(1.2rem, 1.6vw, 1.45rem); line-height: 1.3; }
 }
 .dates.cb-in button[data-testid="property-date-picker-search-button"]:disabled { pointer-events: none; }
 .dates.cb-in { cursor: pointer; }
+
+/* Our own calendar with a price under each date */
+.booking.priced .week button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.1rem; line-height: 1.15; }
+.booking .week small { min-height: 0.8rem; font-size: 0.68rem; color: var(--muted); }
+.booking .week .end small { color: #fff; }
+.booking.priced .week .end { background: var(--logo-btn); }
+.booking.priced .week .mid { background: #e8f3f4; }
+.booking.priced .week button:hover:not(:disabled) { box-shadow: inset 0 0 0 1px var(--logo-btn); }
+.booking.priced .week button:disabled small { color: inherit; }
