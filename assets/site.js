@@ -543,7 +543,7 @@
   var stay = $('#stay'), picks = $('#picks');
   function cloudbeds(roomId) {
     stay.hidden = false;
-    var back = $('.stay-back'), tell = $('.stay-back span'), pressed = false, t0 = Date.now();
+    var back = $('.stay-back'), tell = $('.stay-back span'), pressed = false, t0 = Date.now(), listed = 0;
     var stop = function (why) { console.warn('Booking page:', why); stay.classList.add('failed'); };
     if (a && b) $('.stay-fail a', stay).href = base + 'checkin=' + iso(a) + '&checkout=' + iso(b);
     if (roomId) { back.hidden = false; $('a', back).href = bookPage + '?checkin=' + iso(a) + '&checkout=' + iso(b); }
@@ -565,7 +565,8 @@
           if (add.length === 1) setTimeout(function () { if (add[0].isConnected) add[0].click(); else { pressed = false; choose(); } }, 700);
           return;
         }
-        if (any && Date.now() - t0 > 15000 || Date.now() - t0 > 60000) { tell.textContent = 'That room can\u2019t be booked online for these dates. Please choose another room, or call us.'; return; }
+        if (any && !listed) listed = Date.now();
+        if (listed && Date.now() - listed > 4000 || Date.now() - t0 > 60000) { tell.textContent = 'That room can\u2019t be booked online for these dates. Please choose another room, or call us.'; return; }
         setTimeout(choose, 250);
       })();
     }).catch(stop);

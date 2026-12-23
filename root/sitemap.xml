@@ -42,10 +42,6 @@
             <image:loc>https://sonitori.com/images/rooms/deluxe-garden.jpg</image:loc>
             <image:title>Deluxe Garden Room</image:title>
         </image:image>
-        <image:image>
-            <image:loc>https://sonitori.com/images/rooms/penthouse.jpg</image:loc>
-            <image:title>Penthouse Suite</image:title>
-        </image:image>
     </url>
     
     <url>
