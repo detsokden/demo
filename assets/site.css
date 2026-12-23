@@ -1563,3 +1563,26 @@ h3 { font-size: clamp(1.2rem, 1.6vw, 1.45rem); line-height: 1.3; }
 .stay > p a { color: var(--logo-btn); text-decoration: underline; font-weight: 600; }
 .stay.on > p, .stay .stay-fail, .stay.failed .stay-wait { display: none; }
 .stay.failed .stay-fail { display: block; }
+
+/* Phnom Penh home: Cloudbeds' own date bar, in place of our date card */
+.dates cb-property-date-picker { display: none; width: 100%; }
+.dates.cb-in > * { display: none; }
+.dates.cb-in > cb-property-date-picker { display: block; }
+.dates.cb-in .cb-search-card { gap: 0 !important; padding: 0 !important; align-items: stretch !important; border: 0 !important; border-radius: 0 !important; background: #fff !important; box-shadow: none !important; }
+.dates.cb-in .cb-search-card > div:first-child { align-items: center; min-height: 5rem; padding: 0 1.4rem !important; border-radius: 0 !important; }
+.dates.cb-in [data-testid="property-date-picker-date-picker"] { padding: 0 !important; border-radius: 0 !important; }
+.dates.cb-in button[data-testid$="-input"] { height: 3.4rem; border: 0; border-radius: 0 !important; font: 500 1rem 'Montserrat', system-ui, sans-serif; }
+.dates.cb-in button[data-testid$="-input"] p { font: inherit; }
+.dates.cb-in button[data-testid="property-date-picker-search-button"] { flex: none; justify-content: center; height: auto; min-height: 3.4rem; padding: 0 2.2rem !important; border: 0; border-radius: 0 !important; background: var(--logo-btn) !important; color: #fff !important; opacity: 1 !important; }
+.dates.cb-in button[data-testid="property-date-picker-search-button"]:hover { background: var(--logo-dark) !important; }
+.dates.cb-in button[data-testid="property-date-picker-search-button"] .cb-text { font: 600 0.74rem 'Montserrat', system-ui, sans-serif; letter-spacing: 0.14em; text-transform: uppercase; }
+.dates.cb-in button[data-testid="property-date-picker-search-button"] { align-self: stretch !important; height: auto !important; max-height: none !important; }
+.dates.cb-in button[data-testid$="-input"], .dates.cb-in button[data-testid$="-input"] * { font-family: 'Montserrat', system-ui, sans-serif !important; font-size: 1rem !important; }
+@media (max-width: 760px) {
+  .dates.cb-in .cb-search-card { flex-direction: column !important; }
+  .dates.cb-in .cb-search-card > div:first-child { display: flex !important; flex-direction: column; gap: 0 !important; width: 100% !important; min-height: 0; padding: 0 !important; }
+  .dates.cb-in .cb-search-card > div:first-child > div { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 4.6rem; padding: 0 0.6rem !important; }
+  .dates.cb-in button[data-testid="property-date-picker-search-button"] { width: 100% !important; max-width: none !important; min-height: 3.6rem; }
+}
+.dates.cb-in button[data-testid="property-date-picker-search-button"]:disabled { pointer-events: none; }
+.dates.cb-in { cursor: pointer; }

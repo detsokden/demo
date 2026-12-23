@@ -478,6 +478,26 @@
     }).catch(fail);
   }
 
+  // The date card on the home page becomes Cloudbeds' own date bar once it is ready.
+  // Until then, or if it can't load, our card stays and opens the calendar popup.
+  function dateBar() {
+    var card = $('.dates');
+    if (!card || !EMBED || $('cb-property-date-picker', card)) return;
+    var pick = document.createElement('cb-property-date-picker'), t0 = Date.now();
+    [['property-code', EMBED], ['currency', 'usd'], ['lang', 'en'], ['button-label', 'Check availability'], ['layout', innerWidth < 761 ? 'vertical' : 'horizontal'], ['custom-url', bookPage]].forEach(function (x) { pick.setAttribute(x[0], x[1]); });
+    card.appendChild(pick);
+    // Cloudbeds' button does nothing until dates are chosen, so a press there opens the calendar
+    card.addEventListener('click', function (e) {
+      var first = $('[data-testid$="checkin-input"]', pick);
+      if (first && card.classList.contains('cb-in') && !e.target.closest('button')) first.click();
+    });
+    (function ready() {
+      if ($('[data-testid$="checkin-input"]', pick)) return card.classList.add('cb-in');
+      if (Date.now() - t0 > 60000) return pick.remove();
+      setTimeout(ready, 200);
+    })();
+  }
+
   // Our booking page: Cloudbeds' rooms and payment, with the dates taken from the page address
   var stay = $('#stay');
   if (stay && EMBED) {
@@ -526,7 +546,7 @@
   draw();
   // Fetch the booking calendar quietly once the page has loaded, or as soon as someone points at a booking button
   if (EMBED && !(navigator.connection && navigator.connection.saveData)) {
-    var warm = function () { setTimeout(function () { loadEmbed().catch(function () {}); }, 800); };
+    var warm = function () { setTimeout(function () { loadEmbed().then(dateBar).catch(function () {}); }, 800); };
     if (document.readyState === 'complete') warm(); else addEventListener('load', warm);
   }
   document.addEventListener('pointerover', function (e) { if (EMBED && !loading && e.target.closest('[data-book]')) loadEmbed().catch(function () {}); });
