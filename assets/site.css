@@ -1595,3 +1595,42 @@ h3 { font-size: clamp(1.2rem, 1.6vw, 1.45rem); line-height: 1.3; }
 .booking.priced .week .mid { background: #e8f3f4; }
 .booking.priced .week button:hover:not(:disabled) { box-shadow: inset 0 0 0 1px var(--logo-btn); }
 .booking.priced .week button:disabled small { color: inherit; }
+
+/* Our own room page: phnompenh/book/ */
+.picks { max-width: 1180px; margin: 0 auto; padding: clamp(2.5rem, 5vw, 4.5rem) var(--gutter); }
+.picks[hidden], .stay[hidden], .stay-back[hidden] { display: none; }
+.picks-head { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; margin-bottom: 2rem; }
+.picks-head h1 { margin: 0 0 0.4rem; font-size: clamp(2.2rem, 4.5vw, 3.4rem); }
+.picks-dates { margin: 0; font-weight: 500; color: var(--ink); }
+.picks .btn { background: var(--logo-btn); border-color: var(--logo-btn); }
+.pick { display: grid; grid-template-columns: 19rem 1fr 14rem; background: #fff; border: 1px solid var(--line); }
+.pick + .pick { margin-top: 1.5rem; }
+.pick img { width: 100%; height: 100%; min-height: 16rem; object-fit: cover; }
+.pick-text { padding: 1.75rem; }
+.pick-text h2 { margin: 0 0 0.5rem; font-size: 1.9rem; }
+.pick-text p { margin: 0 0 1rem; }
+.pick-facts { display: flex; flex-wrap: wrap; gap: 0.6rem 1.4rem; margin: 0 0 1.1rem; padding: 0; list-style: none; font-size: 0.85rem; }
+.pick-facts li { display: flex; align-items: center; gap: 0.5rem; }
+.pick-facts .ic { width: 1.15rem; height: 1.15rem; color: var(--logo-btn); }
+.pick-more { color: var(--logo-btn); font-size: 0.85rem; text-decoration: underline; text-underline-offset: 0.25em; }
+.pick-buy { display: flex; flex-direction: column; justify-content: center; gap: 0.35rem; padding: 1.75rem; border-left: 1px solid var(--line); font-size: 0.85rem; }
+.pick-buy p { margin: 0; }
+.pick-price b { display: block; font: 600 1.8rem/1.2 var(--sans); color: var(--ink); }
+.pick-left { color: #a4452c; font-weight: 500; }
+.pick-buy .btn { margin-top: 0.8rem; padding: 0.95rem 1rem; letter-spacing: 0.1em; }
+.pick.off img { filter: grayscale(1); opacity: 0.55; }
+.picks.empty .pick { grid-template-columns: 19rem 1fr; }
+.picks.empty .pick-buy { display: none; }
+.picks-note { margin: 1.5rem 0 0; font-size: 0.85rem; }
+.stay-back { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; margin: 0; padding: 1rem var(--gutter); background: #fff; font-size: 0.9rem; }
+.stay-back a { color: var(--logo-btn); text-decoration: underline; text-underline-offset: 0.25em; }
+@media (max-width: 960px) {
+  .pick { grid-template-columns: 15rem 1fr; }
+  .pick-buy { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--line); }
+}
+@media (max-width: 640px) {
+  .picks-head { flex-direction: column; align-items: stretch; }
+  .pick, .picks.empty .pick { grid-template-columns: 1fr; }
+  .pick img { height: auto; min-height: 0; aspect-ratio: 3 / 2; }
+  .pick-text, .pick-buy { padding: 1.4rem; }
+}
