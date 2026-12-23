@@ -1551,7 +1551,15 @@ h3 { font-size: clamp(1.2rem, 1.6vw, 1.45rem); line-height: 1.3; }
 .booking .week span { text-transform: uppercase; letter-spacing: 0.12em; }
 .booking h2 .w, .booking h2 .w > span { padding: 0; margin: 0; transform: none; }
 
-/* Cloudbeds booking window: keep our heading style out of it */
-.cb-host { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* Cloudbeds calendar popup and booking page: keep our heading style out of it */
 .cb-bookingengine-root :is(h1, h2, h3, h4) { font-family: 'Montserrat', system-ui, sans-serif; font-style: normal; -webkit-text-stroke: 0; text-transform: none; letter-spacing: 0; }
-.cb-wait { position: fixed; z-index: 1000; left: 50%; bottom: 2rem; transform: translateX(-50%); margin: 0; padding: 0.9rem 1.6rem; color: #fff; background: var(--logo-dark); font: 500 0.9rem 'Montserrat', system-ui, sans-serif; }
+.cb-cal { position: fixed; inset: 0; z-index: 1000; display: grid; justify-items: center; align-items: start; padding: max(1rem, calc(50vh - 330px)) 1rem 1rem; background: rgba(14, 18, 16, 0.72); }
+.cb-cal-box { position: relative; width: min(100%, 50rem); padding: 3.2rem 1rem 1rem; background: #fff; }
+.cb-cal-x { position: absolute; top: 0.6rem; right: 1.2rem; padding: 0.6rem 0; color: var(--ink); font: 500 0.74rem 'Montserrat', system-ui, sans-serif; letter-spacing: 0.2em; text-transform: uppercase; }
+.cb-cal-note { margin: 0; padding: 1rem; text-align: center; font-family: 'Montserrat', system-ui, sans-serif; }
+.cb-cal [data-testid="property-date-picker-search-button"] { background: var(--logo-btn) !important; color: #fff !important; }
+.stay { min-height: 70vh; padding-top: var(--navh, 7rem); background: #f1f2f4; }
+.stay > p { margin: 0; padding: 4rem 1.5rem; text-align: center; font-family: 'Montserrat', system-ui, sans-serif; }
+.stay > p a { color: var(--logo-btn); text-decoration: underline; font-weight: 600; }
+.stay.on > p, .stay .stay-fail, .stay.failed .stay-wait { display: none; }
+.stay.failed .stay-fail { display: block; }

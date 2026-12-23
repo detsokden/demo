@@ -416,12 +416,13 @@
   function day(d) { var e = $('[data-d="' + iso(d) + '"]', dlg); return e && e.offsetParent ? e : null; }
   function search() { window.open(base + 'checkin=' + iso(a) + '&checkout=' + iso(b), '_blank', 'noopener'); }
 
-  // ===== Phnom Penh: the Cloudbeds booking window opens on top of this page =====
-  // Its own calendar shows the price under each date.
+  // ===== Phnom Penh: Cloudbeds' calendar opens in a popup, with the price under each date =====
+  // "See rooms" then goes to our own booking page (phnompenh/book/), where the rooms and payment show.
   // Siem Reap still opens its Cloudbeds page in a new tab. To switch it on, add: sr: 'To64hk'
   // The site's address must be in Cloudbeds > Booking Engine > Embeds > Whitelisted domains.
-  // If the window can't load, our calendar opens instead and leads to the normal Cloudbeds page.
+  // If it can't load, our calendar opens instead and leads to the normal Cloudbeds page.
   var EMBED = { pp: '4y0OUx' }[document.body.classList.contains('sr') ? 'sr' : 'pp'], loading = null, busy = false;
+  var bookPage = new URL('../phnompenh/book/index.html', $('script[src*="assets/site.js"]').src).href;
   function loadEmbed() {
     if (loading) return loading;
     loading = new Promise(function (ok, no) {
@@ -432,52 +433,66 @@
       s.onerror = function () { no(new Error('Cloudbeds script was blocked')); };
       document.head.appendChild(s);
       setTimeout(function () { no(new Error('Cloudbeds script took over 60 seconds')); }, 60000); // slow connections need time
-      customElements.whenDefined('cb-book-now-button').then(ok);
+      customElements.whenDefined('cb-property-date-picker').then(ok);
     });
     loading.catch(function () { loading = null; });
     return loading;
   }
-  function openWindow(again) {
+  function openCalendar() {
     if (busy) return;
     busy = true;
-    var host, watch, note = make('<p class="cb-wait" role="status">Opening booking\u2026</p>');
-    document.body.appendChild(note);
+    var from = document.activeElement, small = innerWidth < 761;
+    var pop = make('<div class="cb-cal" role="dialog" aria-label="Choose your dates"><div class="cb-cal-box"><button type="button" class="cb-cal-x">Close</button><p class="cb-cal-note" role="status">Opening calendar\u2026</p></div></div>');
+    var note = $('.cb-cal-note', pop), box = $('.cb-cal-box', pop);
     var slow = setTimeout(function () { note.textContent = 'Still loading. Your connection may be slow, please wait\u2026'; }, 8000);
-    function finish() {
-      if (watch) watch.disconnect();
-      if (host) host.remove();
-      clearTimeout(slow); note.remove();
-      busy = false;
+    function esc(e) { if (e.key === 'Escape') close(); }
+    function close() {
+      if (!busy) return;
+      busy = false; clearTimeout(slow); pop.remove(); document.documentElement.style.overflow = '';
+      document.removeEventListener('keydown', esc);
+      if (from && from.focus) from.focus({ preventScroll: true });
     }
     function fail(why) {
-      finish();
-      console.warn('Booking window:', why);
-      if (again !== true) return setTimeout(function () { openWindow(true); }, 1000); // one more try
+      if (!busy) return;
+      close();
+      console.warn('Booking calendar:', why);
       if (!dlg.open) dlg.showModal();
     }
+    pop.addEventListener('click', function (e) { if (e.target === pop || e.target.closest('.cb-cal-x')) close(); });
+    document.addEventListener('keydown', esc);
+    document.body.appendChild(pop); document.documentElement.style.overflow = 'hidden';
+    $('.cb-cal-x', pop).focus({ preventScroll: true });
     loadEmbed().then(function () {
-      var tries = 0, opened = false;
-      host = document.createElement('cb-book-now-button');
-      host.className = 'cb-host';
-      [['property-code', EMBED], ['currency', 'usd'], ['lang', 'en'], ['close-label', 'Close']].forEach(function (x) { host.setAttribute(x[0], x[1]); });
-      watch = new MutationObserver(function () {
-        var win = $('.cb-immersive-experience-popup');
-        if (win && $('[data-testid="not-found-page"]', win)) {
-          var x = $('button', win); if (x) x.click();
-          return fail('Cloudbeds could not load this hotel');
-        }
-        if (win && !opened) { opened = true; note.remove(); }
-        if (!win && opened) finish();
-      });
-      document.body.appendChild(host);
-      watch.observe(document.body, { childList: true, subtree: true });
-      (function press() {
-        var btn = $('button', host);
-        if (btn) return btn.click();
-        if (++tries > 100) return fail('Cloudbeds button did not appear');
-        setTimeout(press, 100);
+      if (!busy || !pop.isConnected) return;
+      var pick = document.createElement('cb-property-date-picker');
+      [['property-code', EMBED], ['currency', 'usd'], ['lang', 'en'], ['button-label', 'See rooms'], ['layout', small ? 'vertical' : 'horizontal'], ['custom-url', bookPage]].forEach(function (x) { pick.setAttribute(x[0], x[1]); });
+      box.appendChild(pick);
+      var t0 = Date.now();
+      (function ready() {
+        if (!pop.isConnected) return;
+        var btn = $('[data-testid$="checkin-input"]', pick);
+        if (btn) { clearTimeout(slow); note.remove(); pop.classList.add('on'); return btn.click(); }
+        if (Date.now() - t0 > 30000 || $('[data-testid="not-found-page"]', pick)) return fail('Cloudbeds could not load this hotel');
+        setTimeout(ready, 100);
       })();
     }).catch(fail);
+  }
+
+  // Our booking page: Cloudbeds' rooms and payment, with the dates taken from the page address
+  var stay = $('#stay');
+  if (stay && EMBED) {
+    var asked = new URLSearchParams(location.search);
+    var stop = function (why) { console.warn('Booking page:', why); stay.classList.add('failed'); };
+    if (asked.get('checkin') && asked.get('checkout')) $('a', stay).href = base + 'checkin=' + encodeURIComponent(asked.get('checkin')) + '&checkout=' + encodeURIComponent(asked.get('checkout'));
+    loadEmbed().then(function () {
+      var room = document.createElement('cb-immersive-experience');
+      [['property-code', EMBED], ['mode', 'standard'], ['currency', 'usd'], ['lang', 'en'], ['hide-custom-header', 'yes'], ['hide-custom-footer', 'yes']].forEach(function (x) { room.setAttribute(x[0], x[1]); });
+      stay.appendChild(room);
+      new MutationObserver(function (m, o) {
+        if ($('[data-testid="not-found-page"]', room)) { o.disconnect(); room.remove(); stop('Cloudbeds could not load this hotel'); }
+        else if ($('button', room)) stay.classList.add('on');
+      }).observe(room, { childList: true, subtree: true });
+    }).catch(stop);
   }
 
   steps[0].addEventListener('click', function () { move(-1); });
@@ -504,16 +519,16 @@
     var t = e.target.closest('[data-book]'); if (!t) return;
     e.preventDefault();
     base = t.dataset.booking || document.body.dataset.booking;
-    if (EMBED) return openWindow();
+    if (EMBED) return openCalendar();
     if (t.dataset.book === 'go' && a && b) return search();
     dlg.showModal();
   });
   draw();
-  // Fetch the booking window quietly once the page has loaded, or as soon as someone points at a booking button
+  // Fetch the booking calendar quietly once the page has loaded, or as soon as someone points at a booking button
   if (EMBED && !(navigator.connection && navigator.connection.saveData)) {
     var warm = function () { setTimeout(function () { loadEmbed().catch(function () {}); }, 800); };
     if (document.readyState === 'complete') warm(); else addEventListener('load', warm);
   }
   document.addEventListener('pointerover', function (e) { if (EMBED && !loading && e.target.closest('[data-book]')) loadEmbed().catch(function () {}); });
-  if (location.hash === '#book') { if (EMBED) openWindow(); else dlg.showModal(); } // "Book Phnom Penh" on the main page lands here
+  if (location.hash === '#book') { if (EMBED) openCalendar(); else dlg.showModal(); } // "Book Phnom Penh" on the main page lands here
 })();
