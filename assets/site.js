@@ -614,13 +614,38 @@
       await pause(500);
     })());
   }
-  async function openRoom(id) { // the list of free rooms, then the guest box for the first one
+  // Guests see the room type, never the room number we picked: "Room104" becomes "Deluxe Garden"
+  var numbers = {}, renaming = null;
+  function named(t) {
+    Object.keys(numbers).forEach(function (k) {
+      for (var i = t.indexOf(k); i > -1; i = t.indexOf(k, i + 1)) {
+        if (!/\d/.test(t.charAt(i + k.length))) t = t.slice(0, i) + numbers[k] + t.slice(i + k.length);
+      }
+    });
+    return t;
+  }
+  function hideNumbers() {
+    var all = function () {
+      $$('.cb-bookingengine-root').forEach(function (box) {
+        $$('[aria-label]', box).forEach(function (e) { var l = e.getAttribute('aria-label'), n = named(l); if (n !== l) e.setAttribute('aria-label', n); });
+        for (var w = document.createTreeWalker(box, NodeFilter.SHOW_TEXT); w.nextNode();) {
+          var t = named(w.currentNode.data);
+          if (t !== w.currentNode.data) w.currentNode.data = t;
+        }
+      });
+    };
+    all();
+    if (!renaming) (renaming = new MutationObserver(all)).observe(document.body, { childList: true, subtree: true, characterData: true });
+  }
+  async function openRoom(id, name) { // the list of free rooms, then the guest box for the first one
     if (!$(sel.modal)) { addButtons(id)[0].click(); await until(seen(sel.modal), 8000, 'free rooms'); }
     // Cloudbeds opens an empty list when every room of this kind is already added or taken
     try { await until(seen(sel.modal + ' ' + sel.unit), 3000, 'free rooms'); } catch (e) { throw new Error('Room is taken'); }
     await pause(350);
     var u = $$(sel.unit).filter(function (x) { return !x.disabled; })[0];
     if (!u) throw new Error('Room is taken');
+    var number = (u.getAttribute('aria-label') || '').replace(/^Select\s+/, '');
+    if (/\d/.test(number)) numbers[number] = name;
     u.click(); await until(seen(sel.pop), 6000, 'guests'); await pause(300);
   }
   async function setGuests(k, want) {
@@ -740,7 +765,7 @@
           var before = ($(sel.sum) || {}).textContent;
           try { await until(function () { return addButtons(now.id)[0]; }, 5000, 'this room'); } catch (e) { throw new Error('Room is taken'); }
           if (addButtons(now.id).length > 1) throw new Error('This room has more than one rate to choose from');
-          await openRoom(now.id);
+          await openRoom(now.id, now.name);
           if (!(await setGuests('adults', now.adults)) || !(await setGuests('children', now.children)) || !(await setGuests('adults', now.adults))) throw new Error('Too many guests');
           $(sel.ok).click();
           await until(function () { return !$(sel.modal) && $(sel.sum) && $(sel.sum).textContent !== before && bookNow(); }, 15000, 'adding the room');
@@ -750,7 +775,7 @@
         // Opens Cloudbeds' empty guest form. Nothing is booked until the guest fills it in, pays and confirms.
         (await until(bookNow, 5000, 'Book Now')).click();
         await until(function () { return $('input[name="firstName"]', stay); }, 15000, 'guest details');
-        root.classList.add('cb-done');
+        root.classList.add('cb-done'); hideNumbers();
         new MutationObserver(function (m, o) { // booked: forget our list
           if ($('[data-testid*="confirmation-page"], [data-testid*="reservation-confirmation"], .cb-confirmation-page', stay)) { o.disconnect(); bag.clear(); }
         }).observe(stay, { childList: true, subtree: true });
