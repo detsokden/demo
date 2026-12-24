@@ -22,7 +22,7 @@
   $$('.photo').forEach(function (p) { seen.observe(p); });
 
   // Words, text and cards come in as they reach the screen (skipped when motion is turned down)
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !document.body.classList.contains('hx')) {
     var show = new IntersectionObserver(function (entries) {
       entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); show.unobserve(e.target); } });
     }, { rootMargin: '0px 0px -8% 0px' });
