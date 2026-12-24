@@ -545,7 +545,7 @@
   var sel = {
     modal: '[data-testid="select-individual-modal"]', shut: '[data-testid="select-individual-modal-close-button"]',
     unit: '[data-testid^="rate-plan-guest-quantity-select-"][aria-label^="Select "]', ok: '[data-testid="guestselector-popover-confirm-button"]',
-    cancel: '[data-testid="guestselector-popover-cancel-button"]', pop: '[data-testid="guestselector-popover"]', book: '[data-testid="shopping-cart-confirm-button"]'
+    cancel: '[data-testid="guestselector-popover-cancel-button"]', pop: '[data-testid="guestselector-popover"]', book: '[data-testid="shopping-cart-confirm-button"], [data-testid="shopping-cart-banner-confirm-button"]' // computer, phone
   };
   var pause = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
   // Waits until test() gives something; stops with an error after ms
@@ -649,10 +649,12 @@
           send.disabled = false; send.textContent = 'Continue'; return;
         }
         $(sel.ok).click();
-        await until(function () { return $(sel.book, stay) && !$(sel.modal); }, 10000, 'summary');
+        // Cloudbeds locks "Book Now" for a moment while it adds the room. Never press a button with other words.
+        var bookNow = function () { return $$(sel.book, stay).filter(function (x) { return !x.disabled && /^\s*book now\s*$/i.test(x.textContent); })[0]; };
+        await until(function () { return !$(sel.modal) && bookNow(); }, 15000, 'summary');
         await pause(300);
         // Opens Cloudbeds' empty guest form. Nothing is booked until the guest fills it in, pays and confirms.
-        if (!$('input[name="firstName"]', stay)) $(sel.book, stay).click();
+        (await until(bookNow, 5000, 'Book Now')).click();
         await until(function () { return $('input[name="firstName"]', stay); }, 15000, 'guest details');
         stay.classList.add('mine');
       } catch (err) {
