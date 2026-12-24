@@ -1634,3 +1634,41 @@ h3 { font-size: clamp(1.2rem, 1.6vw, 1.45rem); line-height: 1.3; }
   .pick img { height: auto; min-height: 0; aspect-ratio: 3 / 2; }
   .pick-text, .pick-buy { padding: 1.4rem; }
 }
+
+/* Our own choice of room number and guests. Cloudbeds waits unseen behind it. */
+.stay.quiet { position: fixed; inset: 0; z-index: -1; overflow: hidden; opacity: 0; visibility: hidden; pointer-events: none; }
+.cb-quiet .cb-portal, .cb-quiet .cb-portal * { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+.own { max-width: 1180px; margin: 0 auto; padding: clamp(2.5rem, 5vw, 4.5rem) var(--gutter); min-height: 70vh; }
+.own .btn { background: var(--logo-btn); border-color: var(--logo-btn); }
+.own .btn:disabled { opacity: 0.6; color: #fff; }
+.own-card { display: grid; grid-template-columns: 1.05fr 1fr; background: #fff; border: 1px solid var(--line); }
+.own-pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.own-main { padding: clamp(1.4rem, 3vw, 2.75rem); }
+.own-main h2 { margin: 0 0 0.3rem; font-size: 2.2rem; }
+.own-price { margin: 0 0 1.75rem; min-height: 1.6em; font-weight: 600; color: var(--ink); }
+.own fieldset { margin: 0 0 1.75rem; padding: 0; border: 0; min-width: 0; }
+.own legend { margin-bottom: 0.8rem; padding: 0; font: 600 0.9rem var(--sans); color: var(--ink); }
+.own-units > div { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.own-units label { position: relative; cursor: pointer; }
+.own-units input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.own-units span { display: grid; place-items: center; min-width: 4.4rem; height: 3rem; padding: 0 0.9rem; border: 1px solid var(--line); font-weight: 500; color: var(--ink); transition: background 0.25s, color 0.25s, border-color 0.25s; }
+.own-units label:hover span { border-color: var(--logo-btn); }
+.own-units input:checked + span { background: var(--logo-btn); border-color: var(--logo-btn); color: #fff; }
+.own-units input:focus-visible + span { outline: 2px solid var(--logo-btn); outline-offset: 3px; }
+.own-guests > div { display: grid; grid-template-columns: 1fr 2.75rem 2.5rem 2.75rem; align-items: center; padding: 0.5rem 0; border-bottom: 1px solid var(--line); }
+.own-guests output { text-align: center; font-weight: 600; color: var(--ink); }
+.own-guests button { width: 2.75rem; height: 2.75rem; border: 1px solid var(--line); background: #fff; color: var(--logo-btn); font: 400 1.3rem/1 var(--sans); cursor: pointer; }
+.own-guests button:hover:not(:disabled) { border-color: var(--logo-btn); }
+.own-guests button:disabled { opacity: 0.35; cursor: not-allowed; }
+.own-max, .own-next { margin: 0.8rem 0 0; font-size: 0.85rem; }
+.own-say { margin: 0; color: #a4452c; }
+.own-say:not(:empty) { margin-bottom: 1rem; }
+.own-form > .btn { width: 100%; }
+/* Cloudbeds' details step, reached from our own choice: no second date bar, and our button colour */
+.stay.mine [data-testid="header"] { display: none; }
+.stay.mine [data-testid="shopping-cart-confirm-button"] { background: var(--logo-btn) !important; color: #fff !important; border-radius: 0 !important; }
+.stay.mine [data-testid="shopping-cart-confirm-button"] * { color: #fff !important; }
+@media (max-width: 760px) {
+  .own-card { grid-template-columns: 1fr; }
+  .own-pic img { height: auto; aspect-ratio: 3 / 2; }
+}
