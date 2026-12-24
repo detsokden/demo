@@ -1694,12 +1694,13 @@ h3 { font-size: clamp(1.2rem, 1.6vw, 1.45rem); line-height: 1.3; }
   --booking-engine-fonts-heading: 'Montserrat', system-ui, sans-serif; --booking-engine-fonts-body: 'Montserrat', system-ui, sans-serif;
   --booking-engine-radii-1: 0; --booking-engine-radii-2: 0; --booking-engine-radii-3: 0; --booking-engine-radii-4: 0; --booking-engine-radii-5: 0; --booking-engine-radii-6: 0; --booking-engine-radii-7: 0; --booking-engine-radii-8: 0; --booking-engine-radii-9: 0;
 }
-.cb-mine .cb-bookingengine-root .cb-card { border: 1px solid var(--line); border-radius: 0; box-shadow: none; }
-.cb-mine .cb-bookingengine-root .chakra-button { border-radius: 0; }
+.cb-mine .cb-bookingengine-root .cb-card { border: 1px solid var(--line) !important; border-radius: 0 !important; box-shadow: none !important; }
+.cb-mine .cb-bookingengine-root .chakra-button { border-radius: 0 !important; }
 .cb-mine :is([data-testid="shopping-cart-confirm-button"], [data-testid="shopping-cart-banner-confirm-button"]), .cb-mine :is([data-testid="shopping-cart-confirm-button"], [data-testid="shopping-cart-banner-confirm-button"]) * { color: #fff !important; }
 /* After our own steps: hide what the guest has already seen. The check-in and cancellation rules stay. */
 .cb-done .stay :is([data-testid="header"], .cb-amenities, .cb-address-and-contact, .cb-map-container) { display: none !important; }
-.cb-done .stay:has(input[name="firstName"]) [data-testid="page-title-back-button"] { display: none; }
+.cb-done .stay:has(input[name="firstName"]) [data-testid="page-title-back-button"] { display: none !important; }
+.cb-done .stay > cb-immersive-experience { display: block; max-width: 1146px; margin: 0 auto; }
 @media (max-width: 640px) {
   .own-list li { grid-template-columns: 5.5rem 1fr auto; gap: 0.4rem 1rem; }
   .own-list li button { grid-column: 2; justify-self: start; }
