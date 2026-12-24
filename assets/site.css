@@ -1558,7 +1558,7 @@ h3 { font-size: clamp(1.2rem, 1.6vw, 1.45rem); line-height: 1.3; }
 .cb-cal-x { position: absolute; top: 0.6rem; right: 0.4rem; padding: 0.6rem 0; color: #fff; font: 500 0.74rem 'Montserrat', system-ui, sans-serif; letter-spacing: 0.2em; text-transform: uppercase; }
 .cb-cal-note { margin: 0; padding: 1.4rem; background: #fff; text-align: center; font-family: 'Montserrat', system-ui, sans-serif; }
 .cb-cal [data-testid="property-date-picker-search-button"] { background: var(--logo-btn) !important; color: #fff !important; }
-.stay { min-height: 70vh; padding-top: var(--navh, 7rem); background: #f1f2f4; }
+.stay { min-height: 70vh; background: #f1f2f4; }
 .stay > p { margin: 0; padding: 4rem 1.5rem; text-align: center; font-family: 'Montserrat', system-ui, sans-serif; }
 .stay > p a { color: var(--logo-btn); text-decoration: underline; font-weight: 600; }
 .stay.on > p, .stay .stay-fail, .stay.failed .stay-wait { display: none; }
@@ -1665,9 +1665,9 @@ h3 { font-size: clamp(1.2rem, 1.6vw, 1.45rem); line-height: 1.3; }
 .own-say:not(:empty) { margin-bottom: 1rem; }
 .own-form > .btn { width: 100%; }
 /* Cloudbeds' details step, reached from our own choice: no second date bar, and our button colour */
-.stay.mine [data-testid="header"] { display: none; }
-.stay.mine [data-testid="shopping-cart-confirm-button"], .stay.mine [data-testid="shopping-cart-banner-confirm-button"] { background: var(--logo-btn) !important; color: #fff !important; border-radius: 0 !important; }
-.stay.mine [data-testid="shopping-cart-confirm-button"] *, .stay.mine [data-testid="shopping-cart-banner-confirm-button"] * { color: #fff !important; }
+.cb-mine .stay [data-testid="header"] { display: none !important; }
+.cb-mine :is([data-testid="shopping-cart-confirm-button"], [data-testid="shopping-cart-banner-confirm-button"]) { background: var(--logo-btn) !important; border-radius: 0 !important; }
+.cb-mine :is([data-testid="shopping-cart-confirm-button"], [data-testid="shopping-cart-banner-confirm-button"]), .cb-mine :is([data-testid="shopping-cart-confirm-button"], [data-testid="shopping-cart-banner-confirm-button"]) * { color: #fff !important; }
 @media (max-width: 760px) {
   .own-card { grid-template-columns: 1fr; }
   .own-pic img { height: auto; aspect-ratio: 3 / 2; }

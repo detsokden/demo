@@ -650,13 +650,13 @@
         }
         $(sel.ok).click();
         // Cloudbeds locks "Book Now" for a moment while it adds the room. Never press a button with other words.
-        var bookNow = function () { return $$(sel.book, stay).filter(function (x) { return !x.disabled && /^\s*book now\s*$/i.test(x.textContent); })[0]; };
+        var bookNow = function () { return $$(sel.book).filter(function (x) { return !x.disabled && /^\s*book now\s*$/i.test(x.textContent); })[0]; };
         await until(function () { return !$(sel.modal) && bookNow(); }, 15000, 'summary');
         await pause(300);
         // Opens Cloudbeds' empty guest form. Nothing is booked until the guest fills it in, pays and confirms.
         (await until(bookNow, 5000, 'Book Now')).click();
         await until(function () { return $('input[name="firstName"]', stay); }, 15000, 'guest details');
-        stay.classList.add('mine');
+        document.documentElement.classList.add('cb-mine');
       } catch (err) {
         console.warn('Room choice:', err.message);
         if (err.message === 'Room is taken') {
