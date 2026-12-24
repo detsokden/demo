@@ -27,7 +27,7 @@
       entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); show.unobserve(e.target); } });
     }, { rootMargin: '0px 0px -8% 0px' });
     $$('main h1, main h2, .foot-site h2').forEach(function (h) {
-      if (h.closest('.n-top')) return;
+      if (h.closest('.n-top, .side, .stay-back')) return;
       var n = 0, walk = document.createTreeWalker(h, NodeFilter.SHOW_TEXT), list = [];
       while (walk.nextNode()) list.push(walk.currentNode);
       list.forEach(function (t) {
@@ -45,7 +45,7 @@
       h.classList.add('words'); show.observe(h);
     });
     $$('main :is(p, .row, .lines li, .room, .explorer li, .press > a, .years li, .logos li, .faq details, .reach > div, .mason button, .pages button, .room-info > div, video), .foot-cols > *, .foot-top .btn').forEach(function (el) {
-      if (el.closest('.hero, .head, dialog, .rs-panel, [data-r]') || el.parentElement.closest('.rise')) return;
+      if (el.closest('.hero, .head, dialog, .rs-panel, [data-r], .side, .stay') || el.parentElement.closest('.rise')) return;
       var k = 0, s = el;
       while ((s = s.previousElementSibling) && k < 6) k++;
       el.style.setProperty('--i', k);
