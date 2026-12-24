@@ -89,6 +89,28 @@
     });
   });
 
+  // A thin line under a photo strip shows how far along it is
+  $$('.rail .h-prog i').forEach(function (line) {
+    var track = $('.rail-track', line.closest('.rail'));
+    function show() {
+      var part = Math.min(1, track.clientWidth / track.scrollWidth), far = track.scrollWidth - track.clientWidth;
+      line.style.width = part * 100 + '%';
+      line.style.transform = 'translateX(' + (far > 0 ? track.scrollLeft / far * (1 / part - 1) * 100 : 0) + '%)';
+    }
+    track.addEventListener('scroll', show, { passive: true });
+    addEventListener('resize', show); addEventListener('load', show); show();
+  });
+
+  // The time at the hotel
+  var clocks = $$('[data-clock]');
+  if (clocks.length) {
+    var tick = function () {
+      var t = new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Phnom_Penh', hour: '2-digit', minute: '2-digit' });
+      clocks.forEach(function (c) { c.textContent = t; });
+    };
+    tick(); setInterval(tick, 10000);
+  }
+
   // "At the resort" list: the photo follows the pointer or keyboard
   $$('.explorer').forEach(function (box) {
     var links = $$('li a', box), shots = $$('.stack img', box), now = -1, z = 1;
