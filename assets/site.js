@@ -537,15 +537,19 @@
   }
 
   // ===== Our booking page (phnompenh/book/) =====
-  // 1. With dates in the address: our own room list, with prices from the price service.
-  // 2. "Book" adds &room=<Cloudbeds room id>: the guest picks a room number and guests in our own style (ownChoice).
-  // 3. We pass that choice to Cloudbeds, which works hidden until now, and show its guest details and payment.
+  // 1. ?checkin&checkout           our room list, with prices from the price service
+  // 2. ...&room=<id>&type=<type>   the guest picks a room number and guests, and presses "Add room" (ownChoice)
+  // 3. ...&step=booking            "Your booking": all added rooms, with "Confirm" (ownBooking)
+  // 4. We pass the rooms to Cloudbeds, which works hidden until now, and show its guest details and payment.
+  //    Card details are typed into Cloudbeds' own form. They never touch our code.
   // If any step of ours can't work, Cloudbeds' own page shows instead, so guests can always book.
-  var stay = $('#stay'), picks = $('#picks');
+  var stay = $('#stay'), picks = $('#picks'), root = document.documentElement;
   var sel = {
     modal: '[data-testid="select-individual-modal"]', shut: '[data-testid="select-individual-modal-close-button"]',
     unit: '[data-testid^="rate-plan-guest-quantity-select-"][aria-label^="Select "]', ok: '[data-testid="guestselector-popover-confirm-button"]',
-    cancel: '[data-testid="guestselector-popover-cancel-button"]', pop: '[data-testid="guestselector-popover"]', book: '[data-testid="shopping-cart-confirm-button"], [data-testid="shopping-cart-banner-confirm-button"]' // computer, phone
+    cancel: '[data-testid="guestselector-popover-cancel-button"]', pop: '[data-testid="guestselector-popover"]',
+    book: '[data-testid="shopping-cart-confirm-button"], [data-testid="shopping-cart-banner-confirm-button"]', // computer, phone
+    sum: '[data-testid="shopping-cart-subtotal"], [data-testid="shopping-cart-summary-grand-total"]'
   };
   var pause = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
   // Waits until test() gives something; stops with an error after ms
@@ -554,127 +558,226 @@
     throw new Error('Cloudbeds step not found: ' + what);
   }
   var seen = function (s) { return function () { return $(s); }; }, gone = function (s) { return function () { return !$(s); }; };
+  var usd = function (x) { return '$' + (Math.round(x * 100) % 100 ? x.toFixed(2) : Math.round(x)); };
+  var plural = function (n, one, many) { return n + ' ' + (n === 1 ? one : many || one + 's'); };
+  var here = function () { return bookPage + '?checkin=' + iso(a) + '&checkout=' + iso(b); };
+  var nightsText = function () { return plural(Math.round((b - a) / 864e5), 'night'); };
+  var unitName = function (u) { return u.replace(/^Select\s*(Room)?\s*/i, ''); };
+  var cardOf = function (type) { return $$('.pick', picks).filter(function (c) { return c.dataset.type === type; })[0]; };
 
-  // Our own choice of room number and guests, for one room type
-  function ownChoice(roomId) {
-    var card = $$('.pick', picks).filter(function (c) { return c.dataset.type === asked.get('type'); })[0];
-    var n = Math.round((b - a) / 864e5), name = card ? $('h2', card).textContent : 'Your room';
-    var box = make('<section class="own"><header class="picks-head"><div><h1>Your room</h1><p class="picks-dates"></p></div><a class="btn">All rooms</a></header>' +
-      '<form class="own-card"><div class="own-pic"></div><div class="own-main"><h2></h2><p class="own-price"></p><p class="own-wait" role="status">Checking which rooms are free\u2026</p>' +
+  // The rooms added so far, for these dates only. Kept in this browser tab for up to two hours.
+  var bag = {
+    key: 'sonitori-booking',
+    all: function () {
+      try {
+        var x = JSON.parse(sessionStorage.getItem(this.key));
+        return x && x.in === iso(a) && x.out === iso(b) && Date.now() - x.at < 72e5 ? x.items : [];
+      } catch (e) { return []; }
+    },
+    save: function (items) { try { sessionStorage.setItem(this.key, JSON.stringify({ in: iso(a), out: iso(b), at: Date.now(), items: items })); } catch (e) {} },
+    clear: function () { try { sessionStorage.removeItem(this.key); } catch (e) {} }
+  };
+  // Cloudbeds remembers its own cart under the hotel's number. Start it empty, so no room is ever added twice.
+  function freshCart() { try { Object.keys(sessionStorage).forEach(function (k) { if (/^\d+$/.test(k)) sessionStorage.removeItem(k); }); } catch (e) {} }
+
+  var asking = null;
+  function roomPrices() {
+    if (asking) return asking;
+    var ctl = new AbortController(), late = setTimeout(function () { ctl.abort(); }, 20000);
+    asking = fetch(PRICES + '?checkin=' + iso(a) + '&checkout=' + iso(b), { signal: ctl.signal }).then(function (r) {
+      if (!r.ok) throw new Error('Price service answered ' + r.status);
+      return r.json();
+    }).then(function (j) {
+      clearTimeout(late);
+      if (!Array.isArray(j.rooms)) throw new Error('The price service on Cloudflare needs the newest worker.js');
+      return j.rooms;
+    });
+    return asking;
+  }
+
+  // ----- Working Cloudbeds' own buttons, as a guest would -----
+  var addButtons = function (id) { return $$('[data-testid^="rate-plan-select-individual-button-' + id + '-"]', stay); };
+  var guestCount = function (k) { var i = $(sel.pop + ' [data-testid$="' + k + '-input"]'); return +(i.value || i.textContent); };
+  // Cloudbeds locks "Book Now" for a moment while it adds a room. Never press a button with other words.
+  var bookNow = function () { return $$(sel.book).filter(function (x) { return !x.disabled && /^\s*book now\s*$/i.test(x.textContent); })[0]; };
+  var ready = null;
+  function cloudbedsReady() {
+    return ready || (ready = (async function () {
+      await loadEmbed();
+      await until(function () { return $('[data-testid^="accommodation-card-"]', stay) || $('[data-testid="not-found-page"]', stay); }, 60000, 'room list');
+      if ($('[data-testid="not-found-page"]', stay)) throw new Error('Cloudbeds could not load this hotel');
+      await pause(500);
+    })());
+  }
+  async function openRoom(id, unit) { // the list of room numbers, then the guest box for one of them
+    if (!$(sel.modal)) { addButtons(id)[0].click(); await until(seen(sel.modal + ' ' + sel.unit), 8000, 'room numbers'); await pause(350); }
+    if (!unit) return;
+    var u = $$(sel.unit).filter(function (x) { return x.getAttribute('aria-label') === unit; })[0];
+    if (!u) throw new Error('Room is taken');
+    u.click(); await until(seen(sel.pop), 6000, 'guests'); await pause(300);
+  }
+  async function closeRoom() {
+    if ($(sel.cancel)) { $(sel.cancel).click(); await until(gone(sel.pop), 4000, 'closing guests'); }
+    if ($(sel.shut)) { $(sel.shut).click(); await until(gone(sel.modal), 4000, 'closing rooms'); }
+  }
+  async function setGuests(k, want) {
+    for (var i = 0; i < 8 && guestCount(k) !== want; i++) {
+      $(sel.pop + ' [data-testid$="' + k + (guestCount(k) < want ? '-plus' : '-minus') + '-button"]').click(); await pause(150);
+    }
+    return guestCount(k) === want;
+  }
+  function hideCloudbeds() { stay.classList.add('quiet'); root.classList.add('cb-quiet'); }
+  function showCloudbeds() {
+    $$('.own').forEach(function (e) { e.remove(); });
+    stay.classList.remove('quiet'); root.classList.remove('cb-quiet');
+    $('.stay-back').hidden = false; $('.stay-back a').href = here(); scrollTo(0, 0);
+  }
+
+  function ownPage(title, button, href, inside) {
+    var box = make('<section class="own"><header class="picks-head"><div><h1>' + title + '</h1><p class="picks-dates"></p></div><a class="btn">' + button + '</a></header>' + inside + '</section>');
+    $('.picks-dates', box).textContent = nice(a) + ' to ' + nice(b) + ', ' + nightsText();
+    $('.picks-head .btn', box).href = href;
+    $$('.own').forEach(function (e) { e.remove(); });
+    stay.before(box); hideCloudbeds();
+    return box;
+  }
+
+  // Step 2: room number and guests for one room type
+  function ownChoice(roomId, type) {
+    var card = cardOf(type), name = card ? $('h2', card).textContent : 'Your room', total = null;
+    var box = ownPage('Your room', 'All rooms', here(), '<form class="own-card"><div class="own-pic"></div><div class="own-main"><h2></h2><p class="own-price"></p><p class="own-wait" role="status">Checking which rooms are free\u2026</p>' +
       '<div class="own-form" hidden><fieldset class="own-units"><legend>Room number</legend><div></div></fieldset>' +
       '<fieldset class="own-guests"><legend>Guests</legend>' + ['Adults', 'Children'].map(function (w) {
         return '<div data-who="' + w.toLowerCase() + '"><span>' + w + '</span><button type="button" data-step="-1" aria-label="Fewer ' + w.toLowerCase() + '">\u2212</button><output aria-live="polite"></output><button type="button" data-step="1" aria-label="More ' + w.toLowerCase() + '">+</button></div>';
-      }).join('') + '<p class="own-max"></p></fieldset><p class="own-say" role="alert"></p><button class="btn">Continue</button><p class="own-next">Next: your details and payment.</p></div></div></form></section>');
-    var wait = $('.own-wait', box), form = $('.own-form', box), say = $('.own-say', box), send = $('.own-form > .btn', box);
+      }).join('') + '<p class="own-max"></p></fieldset><button class="btn">Add room</button><p class="own-next">Next: check your booking and confirm.</p></div></div></form>');
+    var wait = $('.own-wait', box), form = $('.own-form', box);
     var who = { adults: 2, children: 0 }, max = { all: 3, adults: 3 }, units = [];
-    var here = bookPage + '?checkin=' + iso(a) + '&checkout=' + iso(b);
     $('h2', box).textContent = name;
-    $('.picks-dates', box).textContent = nice(a) + ' to ' + nice(b) + ', ' + n + (n === 1 ? ' night' : ' nights');
-    $('.picks-head .btn', box).href = here;
     if (card) $('.own-pic', box).appendChild($('img', card).cloneNode()); else $('.own-pic', box).remove();
-    stay.before(box);
-    stay.classList.add('quiet'); document.documentElement.classList.add('cb-quiet');
 
     function count() {
       ['adults', 'children'].forEach(function (k) {
-        var row = $('[data-who="' + k + '"]', box), b2 = $$('button', row);
+        var row = $('[data-who="' + k + '"]', box), two = $$('button', row);
         $('output', row).textContent = who[k];
-        b2[0].disabled = who[k] <= (k === 'adults' ? 1 : 0);
-        b2[1].disabled = who.adults + who.children >= max.all || k === 'adults' && who.adults >= max.adults;
+        two[0].disabled = who[k] <= (k === 'adults' ? 1 : 0);
+        two[1].disabled = who.adults + who.children >= max.all || k === 'adults' && who.adults >= max.adults;
       });
     }
     box.addEventListener('click', function (e) {
       var t = e.target.closest('[data-step]'); if (!t) return;
-      who[t.parentNode.dataset.who] += +t.dataset.step; say.textContent = ''; count();
+      who[t.parentNode.dataset.who] += +t.dataset.step; count();
     });
-    function show() { // hand over to Cloudbeds' visible page
-      box.remove(); stay.classList.remove('quiet'); document.documentElement.classList.remove('cb-quiet');
-      $('.stay-back').hidden = false; $('.stay-back a').href = here; scrollTo(0, 0);
-    }
-    function addButton() { return $('[data-testid^="rate-plan-select-individual-button-' + roomId + '-"]', stay); }
-    async function open(unit) { // Cloudbeds' room list, then its guest box for one room
-      if (!$(sel.modal)) { addButton().click(); await until(seen(sel.modal + ' ' + sel.unit), 8000, 'room numbers'); await pause(350); }
-      if (!unit) return;
-      var u = $$(sel.unit).filter(function (x) { return x.getAttribute('aria-label') === unit; })[0];
-      if (!u) throw new Error('Room is taken');
-      u.click(); await until(seen(sel.pop), 6000, 'guests'); await pause(300);
-    }
-    async function shut() {
-      if ($(sel.cancel)) { $(sel.cancel).click(); await until(gone(sel.pop), 4000, 'closing guests'); }
-      if ($(sel.shut)) { $(sel.shut).click(); await until(gone(sel.modal), 4000, 'closing rooms'); }
-    }
-    var many = function (k) { var i = $(sel.pop + ' [data-testid$="' + k + '-input"]'); return +(i.value || i.textContent); };
-    async function set(k, want) {
-      for (var i = 0; i < 8 && many(k) !== want; i++) {
-        $(sel.pop + ' [data-testid$="' + k + (many(k) < want ? '-plus' : '-minus') + '-button"]').click(); await pause(150);
-      }
-      return many(k) === want;
-    }
 
     (async function () {
-      await loadEmbed();
-      // The room list is ready once any room shows. If ours is not in it, no single room is free for the whole stay.
-      await until(function () { return $('[data-testid^="accommodation-card-"]', stay) || $('[data-testid="not-found-page"]', stay); }, 60000, 'room list');
-      if ($('[data-testid="not-found-page"]', stay)) throw new Error('Cloudbeds could not load this hotel');
-      try { await until(addButton, 4000, 'this room'); } catch (e) {
+      await cloudbedsReady();
+      // If the room is not in Cloudbeds' list, no single room is free for the whole stay
+      try { await until(function () { return addButtons(roomId)[0]; }, 4000, 'this room'); } catch (e) {
         wait.textContent = 'Sorry, this room is not free for all your nights. Please choose another room or other dates.';
         return;
       }
-      if ($$('[data-testid^="rate-plan-select-individual-button-' + roomId + '-"]', stay).length > 1) throw new Error('This room has more than one rate to choose from');
-      await pause(500);
-      await open();
-      units = $$(sel.unit).map(function (x) { return x.getAttribute('aria-label'); });
-      await open(units[0]);
+      if (addButtons(roomId).length > 1) throw new Error('This room has more than one rate to choose from');
+      await openRoom(roomId);
+      var found = $$(sel.unit).map(function (x) { return x.getAttribute('aria-label'); });
+      await openRoom(roomId, found[0]);
       var m = /Max:?\s*(\d+)/i.exec($(sel.pop).textContent); if (m) max.all = +m[1];
       max.adults = max.all;
-      if (/maximum/i.test($(sel.pop + ' [data-testid$="adults-plus-button"]').getAttribute('aria-label'))) max.adults = many('adults');
+      if (/maximum/i.test($(sel.pop + ' [data-testid$="adults-plus-button"]').getAttribute('aria-label'))) max.adults = guestCount('adults');
       who.adults = Math.min(2, max.adults);
-      await shut();
+      await closeRoom();
+      units = found.filter(function (u) { return !bag.all().some(function (x) { return x.id === roomId && x.unit === u; }); });
+      if (!units.length) { wait.textContent = 'All free rooms of this kind are already in your booking.'; return; }
       $('.own-units div', box).innerHTML = units.map(function (u, i) { return '<label><input type="radio" name="unit" value="' + i + '"' + (i ? '' : ' checked') + '><span></span></label>'; }).join('');
-      $$('.own-units span', box).forEach(function (e, i) { e.textContent = units[i].replace(/^Select\s*(Room)?\s*/i, ''); });
+      $$('.own-units span', box).forEach(function (e, i) { e.textContent = unitName(units[i]); });
       $('.own-max', box).textContent = 'Up to ' + max.all + ' guests' + (max.adults < max.all ? ', with no more than ' + max.adults + ' adults' : '') + '.';
       count(); wait.remove(); form.hidden = false;
-    })().catch(function (e) { console.warn('Room choice:', e.message); show(); });
+    })().catch(function (e) { console.warn('Room choice:', e.message); showCloudbeds(); });
 
-    $('form', box).addEventListener('submit', async function (e) {
+    $('form', box).addEventListener('submit', function (e) {
       e.preventDefault();
-      if (send.disabled) return;
-      var unit = units[+$('input:checked', box).value];
-      send.disabled = true; send.textContent = 'One moment\u2026'; say.textContent = '';
+      var items = bag.all();
+      items.push({ id: roomId, type: type, name: name, unit: units[+$('input:checked', box).value], adults: who.adults, children: who.children, total: total });
+      bag.save(items);
+      history.pushState(null, '', here() + '&step=booking');
+      ownBooking();
+    });
+    if (PRICES) roomPrices().then(function (rooms) {
+      var r = rooms.filter(function (x) { return x.id === roomId; })[0];
+      if (r && r.total !== null) { total = r.total; $('.own-price', box).textContent = usd(total) + ' for ' + nightsText(); }
+    }).catch(function () {});
+  }
+
+  // Step 3: everything added so far, then "Confirm"
+  function ownBooking() {
+    var box = ownPage('Your booking', 'Add another room', here(), '<div class="own-list"><ul></ul><p class="own-total"><span>Total</span><b></b></p><p class="own-say" role="alert"></p><button type="button" class="btn">Confirm</button><p class="own-next">Next: your details and payment. Nothing is booked yet.</p></div>');
+    var say = $('.own-say', box), send = $('.own-list > .btn', box), busyNow = false;
+    scrollTo(0, 0);
+    function list() {
+      var items = bag.all(), sum = 0;
+      $('ul', box).innerHTML = '';
+      items.forEach(function (x, i) {
+        var row = make('<li><div class="own-thumb"></div><div><h2></h2><p></p></div><b></b><button type="button">Remove</button></li>'), card = cardOf(x.type);
+        if (card) $('.own-thumb', row).appendChild($('img', card).cloneNode());
+        $('h2', row).textContent = x.name;
+        $('p', row).textContent = 'Room ' + unitName(x.unit) + ', ' + plural(x.adults, 'adult') + (x.children ? ' and ' + plural(x.children, 'child', 'children') : '');
+        $('b', row).textContent = x.total === null ? '' : usd(x.total);
+        $('button', row).setAttribute('aria-label', 'Remove ' + x.name + ', room ' + unitName(x.unit));
+        $('button', row).addEventListener('click', function () { if (busyNow) return; items.splice(i, 1); bag.save(items); say.textContent = ''; list(); });
+        $('ul', box).appendChild(row);
+        sum = sum === null || x.total === null ? null : sum + x.total;
+      });
+      $('.own-total', box).hidden = !items.length || sum === null;
+      $('.own-total b', box).textContent = sum === null ? '' : usd(sum);
+      send.hidden = $('.own-next', box).hidden = !items.length;
+      if (!items.length) $('ul', box).innerHTML = '<li class="own-none">No rooms added yet.</li>';
+    }
+    list();
+    try { say.textContent = sessionStorage.getItem('sonitori-note') || ''; sessionStorage.removeItem('sonitori-note'); } catch (e) {}
+    if (PRICES) roomPrices().then(function (rooms) { // use today's price, not the one from when it was added
+      var items = bag.all();
+      items.forEach(function (x) { var r = rooms.filter(function (y) { return y.id === x.id; })[0]; if (r && r.total !== null) x.total = r.total; });
+      if (items.length) { bag.save(items); list(); }
+    }).catch(function () {});
+
+    send.addEventListener('click', async function () {
+      var items = bag.all(), now = null;
+      if (busyNow || !items.length) return;
+      busyNow = true; send.disabled = true; send.textContent = 'One moment\u2026'; say.textContent = '';
       try {
-        await open(unit);
-        if (!(await set('adults', who.adults)) || !(await set('children', who.children)) || !(await set('adults', who.adults))) {
-          await shut();
-          say.textContent = 'This room can\u2019t take that number of guests. Please change it and try again.';
-          send.disabled = false; send.textContent = 'Continue'; return;
+        await cloudbedsReady();
+        for (now of items) {
+          var before = ($(sel.sum) || {}).textContent;
+          try { await until(function () { return addButtons(now.id)[0]; }, 5000, 'this room'); } catch (e) { throw new Error('Room is taken'); }
+          await openRoom(now.id, now.unit);
+          if (!(await setGuests('adults', now.adults)) || !(await setGuests('children', now.children)) || !(await setGuests('adults', now.adults))) throw new Error('Too many guests');
+          $(sel.ok).click();
+          await until(function () { return !$(sel.modal) && $(sel.sum) && $(sel.sum).textContent !== before && bookNow(); }, 15000, 'adding the room');
+          await pause(300);
         }
-        $(sel.ok).click();
-        // Cloudbeds locks "Book Now" for a moment while it adds the room. Never press a button with other words.
-        var bookNow = function () { return $$(sel.book).filter(function (x) { return !x.disabled && /^\s*book now\s*$/i.test(x.textContent); })[0]; };
-        await until(function () { return !$(sel.modal) && bookNow(); }, 15000, 'summary');
-        await pause(300);
+        now = null;
         // Opens Cloudbeds' empty guest form. Nothing is booked until the guest fills it in, pays and confirms.
         (await until(bookNow, 5000, 'Book Now')).click();
         await until(function () { return $('input[name="firstName"]', stay); }, 15000, 'guest details');
-        document.documentElement.classList.add('cb-mine');
+        root.classList.add('cb-done');
+        new MutationObserver(function (m, o) { // booked: forget our list
+          if ($('[data-testid*="confirmation-page"], [data-testid*="reservation-confirmation"], .cb-confirmation-page', stay)) { o.disconnect(); bag.clear(); }
+        }).observe(stay, { childList: true, subtree: true });
       } catch (err) {
-        console.warn('Room choice:', err.message);
-        if (err.message === 'Room is taken') {
-          await shut().catch(function () {});
-          say.textContent = 'Sorry, that room was just taken. Please choose another one.';
-          send.disabled = false; send.textContent = 'Continue'; return;
+        console.warn('Booking:', err.message);
+        if (now && /^(Room is taken|Too many guests)$/.test(err.message)) {
+          var bad = now, left = items.filter(function (x) { return x !== bad; });
+          bag.save(left);
+          try { sessionStorage.setItem('sonitori-note', bad.name + ', room ' + unitName(bad.unit) + (err.message === 'Room is taken' ? ' was just taken, so we removed it. Please add another room.' : ' can\u2019t take that many guests, so we removed it. Please add it again with fewer guests.')); } catch (e) {}
+          location.reload(); // starts Cloudbeds again with an empty cart
+          return;
         }
       }
-      show();
+      showCloudbeds();
     });
-    if (PRICES) fetch(PRICES + '?checkin=' + iso(a) + '&checkout=' + iso(b)).then(function (r) { return r.json(); }).then(function (j) {
-      var r = (j.rooms || []).filter(function (x) { return x.id === roomId; })[0];
-      if (r && r.total !== null) $('.own-price', box).textContent = '$' + (r.total % 1 ? r.total.toFixed(2) : r.total) + ' for ' + n + (n === 1 ? ' night' : ' nights');
-    }).catch(function () {});
   }
 
   function cloudbeds() {
     stay.hidden = false;
+    root.classList.add('cb-mine'); // our colours, font and square corners on Cloudbeds' pages
     var stop = function (why) { console.warn('Booking page:', why); stay.classList.add('failed'); };
     if (a && b) $('.stay-fail a', stay).href = base + 'checkin=' + iso(a) + '&checkout=' + iso(b);
     loadEmbed().then(function () {
@@ -692,8 +795,10 @@
     a = okDay('checkin'); b = okDay('checkout');
     if (!a || !b || a < today || b <= a) a = b = null;
     if (a) first = new Date(a.getFullYear(), a.getMonth(), 1);
+    addEventListener('popstate', function () { location.reload(); });
     var wanted = asked.get('room');
-    if (a && /^\d+$/.test(wanted || '')) { cloudbeds(); ownChoice(wanted); }
+    if (a && asked.get('step') === 'booking') { freshCart(); cloudbeds(); ownBooking(); }
+    else if (a && /^\d+$/.test(wanted || '')) { freshCart(); cloudbeds(); ownChoice(wanted, asked.get('type')); }
     else if (!PRICES) cloudbeds();
     else {
       picks.hidden = false;
@@ -701,29 +806,31 @@
       if (!a) {
         picks.classList.add('empty'); say.textContent = 'Choose your dates to see prices.'; $('.picks-head .btn', picks).textContent = 'Choose dates';
       } else {
-        var n = Math.round((b - a) / 864e5), stayText = n + (n === 1 ? ' night' : ' nights');
-        var usd = function (x) { return '$' + (Math.round(x * 100) % 100 ? x.toFixed(2) : Math.round(x)); };
+        var n = Math.round((b - a) / 864e5), stayText = nightsText(), added = bag.all();
         say.textContent = nice(a) + ' to ' + nice(b) + ', ' + stayText;
+        if (added.length) {
+          var bar2 = make('<div class="picks-bar"><p></p><a class="btn">See your booking</a></div>');
+          $('p', bar2).textContent = plural(added.length, 'room') + ' added';
+          $('a', bar2).href = here() + '&step=booking';
+          picks.appendChild(bar2);
+        }
         buy.forEach(function (e) { e.innerHTML = '<p class="pick-wait">Loading price\u2026</p>'; });
-        var ctl = new AbortController(), late = setTimeout(function () { ctl.abort(); }, 20000);
-        fetch(PRICES + '?checkin=' + iso(a) + '&checkout=' + iso(b), { signal: ctl.signal }).then(function (r) { if (!r.ok) throw new Error('Price service answered ' + r.status); return r.json(); }).then(function (j) {
-          clearTimeout(late);
-          if (!Array.isArray(j.rooms)) throw new Error('The price service on Cloudflare needs the newest worker.js');
+        roomPrices().then(function (rooms) {
           var free = 0, cards = $$('.pick', picks), note = $('.picks-note', picks);
           cards.forEach(function (card) {
-            var r = j.rooms.filter(function (x) { return new RegExp(card.dataset.type, 'i').test(x.name); }).sort(function (x, y) { return (x.total === null) - (y.total === null) || x.total - y.total; })[0];
+            var r = rooms.filter(function (x) { return new RegExp(card.dataset.type, 'i').test(x.name); }).sort(function (x, y) { return (x.total === null) - (y.total === null) || x.total - y.total; })[0];
             var box = $('.pick-buy', card);
             if (!r || r.total === null) { card.classList.add('off'); box.innerHTML = '<p>Not available for these dates</p>'; picks.insertBefore(card, note); return; }
             free++;
             box.innerHTML = '<p class="pick-price"><b>' + usd(r.total) + '</b> for ' + stayText + '</p>' + (n > 1 ? '<p>' + usd(r.total / n) + ' a night' + (Math.round(r.total * 100) % n ? ' on average' : '') + '</p>' : '') +
               (r.left <= 3 ? '<p class="pick-left">' + (r.left === 1 ? 'Last room' : 'Only ' + r.left + ' left') + '</p>' : '');
-            var go2 = make('<a class="btn">Book this room</a>');
-            go2.href = bookPage + '?checkin=' + iso(a) + '&checkout=' + iso(b) + '&room=' + encodeURIComponent(r.id) + '&type=' + card.dataset.type;
-            go2.setAttribute('aria-label', 'Book ' + $('h2', card).textContent + ', ' + usd(r.total) + ' for ' + stayText);
+            var go2 = make('<a class="btn">Select room</a>');
+            go2.href = here() + '&room=' + encodeURIComponent(r.id) + '&type=' + card.dataset.type;
+            go2.setAttribute('aria-label', 'Select ' + $('h2', card).textContent + ', ' + usd(r.total) + ' for ' + stayText);
             box.appendChild(go2);
           });
           if (!free) say.textContent += '. No rooms are free for these dates, please try other dates.';
-        }).catch(function (e) { clearTimeout(late); console.warn('Room prices:', e.message); picks.hidden = true; cloudbeds(); });
+        }).catch(function (e) { console.warn('Room prices:', e.message); picks.hidden = true; cloudbeds(); });
       }
     }
   }
