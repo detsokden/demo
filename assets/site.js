@@ -611,7 +611,10 @@
     })());
   }
   async function openRoom(id, pick) { // the list of free rooms, then the guest box for the first one
-    if (!$(sel.modal)) { addButtons(id)[0].click(); await until(seen(sel.modal + ' ' + sel.unit), 8000, 'free rooms'); await pause(350); }
+    if (!$(sel.modal)) { addButtons(id)[0].click(); await until(seen(sel.modal), 8000, 'free rooms'); }
+    // Cloudbeds opens an empty list when every room of this kind is already added or taken
+    try { await until(seen(sel.modal + ' ' + sel.unit), 3000, 'free rooms'); } catch (e) { throw new Error('Room is taken'); }
+    await pause(350);
     if (!pick) return;
     var u = $$(sel.unit).filter(function (x) { return !x.disabled; })[0];
     if (!u) throw new Error('Room is taken');
@@ -691,7 +694,11 @@
       if (max.rooms < 1) { wait.textContent = 'All free rooms of this kind are already in your booking.'; return; }
       $('.own-max', box).textContent = 'Up to ' + max.all + ' guests' + (max.adults < max.all ? ', with no more than ' + max.adults + ' adults' : '') + ' in each room. ' + (max.rooms === 1 ? 'One room is' : max.rooms + ' rooms are') + ' free for your dates.';
       count(); wait.remove(); form.hidden = false;
-    })().catch(function (e) { console.warn('Room choice:', e.message); showCloudbeds(); });
+    })().catch(function (e) { 
+      console.warn('Room choice:', e.message);
+      if (e.message === 'Room is taken') wait.textContent = 'Sorry, this room is no longer free for your dates. Please choose another room or other dates.';
+      else showCloudbeds();
+    });
 
     $('form', box).addEventListener('submit', function (e) {
       e.preventDefault();
@@ -703,10 +710,11 @@
       history.pushState(null, '', here() + '&step=booking');
       ownBooking();
     });
+    if (PRICES) $('.own-price', box).textContent = 'Loading price\u2026';
     if (PRICES) roomPrices().then(function (rooms) {
       var r = rooms.filter(function (x) { return x.id === roomId; })[0];
-      if (r && r.total !== null) { total = r.total; count(); }
-    }).catch(function () {});
+      if (r && r.total !== null) { total = r.total; count(); } else $('.own-price', box).textContent = '';
+    }).catch(function () { $('.own-price', box).textContent = ''; });
   }
 
   // Step 3: everything added so far, then "Confirm"
