@@ -394,6 +394,18 @@
   // Paste the address of the price service (price-service/worker.js on Cloudflare) between the quotes.
   // While it is empty, Phnom Penh uses Cloudbeds' own calendar.
   var PRICES = { pp: 'https://sonitori-prices.detsokden.workers.dev/' }[document.body.classList.contains('sr') ? 'sr' : 'pp'] || '';
+  // The price service can be busy for up to 15 seconds. Keep asking quietly before giving up.
+  async function askPrices(query) {
+    for (var waits = [1500, 3000, 5000, 7000], i = 0; ; i++) {
+      var ctl = new AbortController(), late = setTimeout(ctl.abort.bind(ctl), 15000), r = null;
+      try {
+        r = await fetch(PRICES + query, { signal: ctl.signal });
+        if (r.ok) return await r.json();
+      } catch (e) { if (i >= waits.length) throw e; } finally { clearTimeout(late); }
+      if (i >= waits.length || r && r.status < 500) throw new Error('Price service answered ' + r.status);
+      await new Promise(function (ok) { setTimeout(ok, waits[i]); });
+    }
+  }
   var priced = {}; // month -> its days once loaded, 'wait' while loading, 'none' if it failed
   function getPrices() {
     if (!PRICES) return;
@@ -401,7 +413,7 @@
       var k = iso(new Date(first.getFullYear(), first.getMonth() + n, 1)).slice(0, 7);
       if (priced[k] && priced[k] !== 'none') return;
       priced[k] = 'wait';
-      fetch(PRICES + '?month=' + k).then(function (r) { if (!r.ok) throw new Error('Price service answered ' + r.status); return r.json(); })
+      askPrices('?month=' + k)
         .then(function (j) { priced[k] = j.days || {}; })
         .catch(function (e) { priced[k] = 'none'; console.warn('Prices:', e.message); })
         .then(function () {
@@ -581,12 +593,7 @@
   var asking = null;
   function roomPrices() {
     if (asking) return asking;
-    var ctl = new AbortController(), late = setTimeout(function () { ctl.abort(); }, 20000);
-    asking = fetch(PRICES + '?checkin=' + iso(a) + '&checkout=' + iso(b), { signal: ctl.signal }).then(function (r) {
-      if (!r.ok) throw new Error('Price service answered ' + r.status);
-      return r.json();
-    }).then(function (j) {
-      clearTimeout(late);
+    asking = askPrices('?checkin=' + iso(a) + '&checkout=' + iso(b)).then(function (j) {
       if (!Array.isArray(j.rooms)) throw new Error('The price service on Cloudflare needs the newest worker.js');
       return j.rooms;
     });
