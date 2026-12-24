@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Montserrat:wght@300;400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../../assets/site.css?v=16">
+  <link rel="stylesheet" href="../../assets/site.css?v=17">
   <script>document.documentElement.classList.add('js');</script>
 </head>
 <body class="pp" data-booking="https://hotels.cloudbeds.com/en/reservation/4y0OUx#">
@@ -87,6 +87,8 @@
     </div>
     <button type="button" class="btn" data-book>Change dates</button>
   </header>
+  <div class="picks-body">
+  <div class="picks-list">
   <article class="pick" data-type="standard">
     <img src="../../images/Greg-Mo-Rambutan-PP-Low-04.webp" alt="Standard Room" width="1562" height="1042">
     <div class="pick-text">
@@ -134,7 +136,18 @@
     </div>
     <div class="pick-buy" aria-live="polite"></div>
   </article>
-  <p class="picks-note">Add one or more rooms, then confirm. You enter your details and pay after that.</p>
+  </div>
+  <aside class="side none" aria-label="Your booking" hidden>
+    <h2>Your booking</h2>
+    <p class="side-empty">Select a room to start.</p>
+    <ul></ul>
+    <p class="side-count"></p>
+    <p class="own-total"><span>Total</span><b aria-live="polite"></b></p>
+    <p class="own-say" role="alert"></p>
+    <button type="button" class="btn">Confirm</button>
+    <p class="own-next">Next: your details and payment. Nothing is booked yet.</p>
+  </aside>
+  </div>
 </section>
 <div class="stay-back" hidden><h1>Details and payment</h1><a href="#">Back to all rooms</a></div>
 <div class="stay" id="stay" hidden>
@@ -187,7 +200,7 @@
   <p class="legal"><span>© Sonitori 2026</span> <span>We accept Visa and Mastercard</span></p>
 </footer>
 
-<script src="../../assets/site.js?v=16"></script>
+<script src="../../assets/site.js?v=17"></script>
 <script src="../../assets/float-scroll.js"></script>
 </body>
 </html>
