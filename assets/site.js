@@ -101,6 +101,53 @@
     addEventListener('resize', show); addEventListener('load', show); show();
   });
 
+  // An opening sentence whose words light up as it moves up the screen
+  $$('[data-light]').forEach(function (p) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    p.innerHTML = p.textContent.split(' ').map(function (w) { return '<span>' + w + '</span>'; }).join(' ');
+    var words = $$('span', p);
+    function light() {
+      var r = p.getBoundingClientRect(), part = (innerHeight * 0.88 - r.top) / (innerHeight * 0.38 + r.height);
+      words.forEach(function (w, i) { w.style.opacity = Math.max(0.2, Math.min(1, 0.2 + (part * (words.length + 5) - i) / 5)); });
+    }
+    addEventListener('scroll', light, { passive: true }); addEventListener('resize', light); light();
+  });
+
+  // Rooms: the large photo follows the room being read. Day: the page colour follows the hour.
+  function centred(items, use) {
+    if (!items.length || !window.IntersectionObserver) return;
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting) use(items.indexOf(e.target)); });
+    }, { rootMargin: '-50% 0px -49.9%' });
+    items.forEach(function (el) { io.observe(el); });
+  }
+  centred($$('.v-room'), function (n) {
+    $$('.v-stage img').forEach(function (img, i) { img.classList.toggle('on', i === n); });
+  });
+  centred($$('.v-hour'), function (n) { $('.v-day').dataset.tone = n + 1; });
+
+  // The time at the hotel
+  var clocks = $$('[data-clock]');
+  if (clocks.length) {
+    var tick = function () {
+      var t = new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Phnom_Penh', hour: '2-digit', minute: '2-digit' });
+      clocks.forEach(function (c) { c.textContent = t; });
+    };
+    tick(); setInterval(tick, 10000);
+  }
+
+  // A thin line under a photo strip shows how far along it is
+  $$('.rail .h-prog i').forEach(function (line) {
+    var track = $('.rail-track', line.closest('.rail'));
+    function show() {
+      var part = Math.min(1, track.clientWidth / track.scrollWidth), far = track.scrollWidth - track.clientWidth;
+      line.style.width = part * 100 + '%';
+      line.style.transform = 'translateX(' + (far > 0 ? track.scrollLeft / far * (1 / part - 1) * 100 : 0) + '%)';
+    }
+    track.addEventListener('scroll', show, { passive: true });
+    addEventListener('resize', show); addEventListener('load', show); show();
+  });
+
   // The time at the hotel
   var clocks = $$('[data-clock]');
   if (clocks.length) {
